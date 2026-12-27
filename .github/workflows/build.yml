@@ -1,0 +1,48 @@
+name: Compilar IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar el lector de letras
+        run: swiftc App/LRC.swift Tests/main.swift -o /tmp/pruebas && /tmp/pruebas
+      - name: Generar el proyecto de Xcode
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+      - name: Compilar sin firma
+        run: |
+          xcodebuild -project LetrasCar.xcodeproj -scheme LetrasCar \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee compilacion.log
+      - name: Resumen de errores
+        if: failure()
+        run: |
+          echo '### Copia esto y pégaselo a Claude' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          (grep -E 'error:' compilacion.log | sort -u | head -40) >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Empaquetar
+        run: |
+          APP=build/Build/Products/Release-iphoneos/LetrasCar.app
+          test -d "$APP/PlugIns/LetrasWidget.appex"
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry LetrasCar.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LetrasCar
+          path: LetrasCar.ipa
+          if-no-files-found: error
