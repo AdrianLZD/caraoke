@@ -56,7 +56,7 @@ enum LyricsService {
         if found.isEmpty, let networkError { throw networkError }
         // Si la letra desapareció del servidor, conserva la que ya había.
         let result = found.isEmpty ? saved : found
-        try? store.write(StoredLyrics(lines: result, checkedAt: Date()), for: track.id)
+        try? store.write(StoredLyrics(lines: result, checkedAt: Date(), track: track), for: track.id)
         return result
     }
 

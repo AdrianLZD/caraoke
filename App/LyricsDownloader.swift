@@ -20,21 +20,40 @@ final class LyricsDownloader: ObservableObject {
 
     private init() {}
 
-    /// Lee del disco qué canciones ya se buscaron.
+    /// Descarga una canción sin esperar turno.
+    func downloadNow(_ track: Track) async throws {
+        let lines = try await LyricsService.fetch(track, lyricaURL: Self.server)
+        mark(track.id, hasLyrics: !lines.isEmpty)
+    }
+
+    func mark(_ trackID: String, hasLyrics: Bool) { status[trackID] = hasLyrics ? .saved : .missing }
+
+    func delete(_ trackID: String) {
+        LyricsStore.shared.remove(trackID)
+        status[trackID] = nil
+    }
+
+    private static var server: String {
+        SyncEngine.shared.lyricaURL.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Lee del disco qué canciones ya se buscaron y les pone nombre si no lo tenían.
     func refreshStatus(of tracks: [Track]) async {
-        let ids = tracks.map(\.id)
+        let before = status
         let found = await Task.detached { () -> [String: Status] in
             var result: [String: Status] = [:]
-            for id in ids {
+            for track in tracks {
                 // Si ya toca volver a buscarla, cuenta como pendiente.
-                guard let stored = LyricsStore.shared.read(id),
+                guard let stored = LyricsStore.shared.read(track.id),
                       !LyricsStore.needsFetch(stored, onWiFi: false) else { continue }
-                result[id] = stored.lines.isEmpty ? .missing : .saved
+                result[track.id] = stored.lines.isEmpty ? .missing : .saved
+                if stored.track == nil { LyricsStore.shared.identify(track) }
             }
             return result
         }.value
         var updated = status
-        for id in ids { updated[id] = found[id] }
+        // Lo que cambió mientras se leía el disco (una descarga, un borrado) es más reciente.
+        for track in tracks where status[track.id] == before[track.id] { updated[track.id] = found[track.id] }
         status = updated
     }
 
@@ -67,9 +86,8 @@ final class LyricsDownloader: ObservableObject {
             while true {
                 if Task.isCancelled { break songs }
                 do {
-                    let server = SyncEngine.shared.lyricaURL.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let lines = try await LyricsService.fetch(track, lyricaURL: server, bulk: true)
-                    status[track.id] = lines.isEmpty ? .missing : .saved
+                    let lines = try await LyricsService.fetch(track, lyricaURL: Self.server, bulk: true)
+                    mark(track.id, hasLyrics: !lines.isEmpty)
                     if lines.isEmpty { missing += 1 }
                     failuresInARow = 0
                     break

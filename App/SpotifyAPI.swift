@@ -1,13 +1,5 @@
 import Foundation
 
-struct Track: Equatable {
-    let id: String
-    let title: String
-    let artist: String
-    let album: String
-    let duration: Double
-}
-
 struct Playback {
     let track: Track
     let progress: Double
@@ -16,19 +8,31 @@ struct Playback {
 
 @MainActor
 enum SpotifyAPI {
+    private struct Picture: Decodable {
+        let url: String
+        let width: Double?
+
+        /// La más pequeña que se ve bien; Spotify las ordena de mayor a menor.
+        static func best(_ pictures: [Picture]?) -> String? {
+            (pictures?.last { ($0.width ?? 0) >= 150 } ?? pictures?.first)?.url
+        }
+    }
+
     private struct Item: Decodable {
         struct Named: Decodable { let name: String }
+        struct Album: Decodable { let name: String; let images: [Picture]? }
         let id: String?
         let name: String
         let duration_ms: Double
         let artists: [Named]?
-        let album: Named?
+        let album: Album?
 
         /// nil si es un podcast u otro contenido sin artista.
         var track: Track? {
             guard let artist = artists?.first?.name else { return nil }
             return Track(id: id ?? "\(artist)-\(name)", title: name, artist: artist,
-                         album: album?.name ?? "", duration: duration_ms / 1000)
+                         album: album?.name ?? "", duration: duration_ms / 1000,
+                         coverURL: Picture.best(album?.images))
         }
     }
 
@@ -77,15 +81,25 @@ enum SpotifyAPI {
 
     // MARK: Biblioteca
 
-    struct Playlist: Identifiable {
+    struct Playlist: Codable, Identifiable {
         let id: String
         let name: String
         let total: Int?
+        let coverURL: String?
+        /// Cambia cada vez que se modifica la playlist.
+        let snapshot: String?
     }
 
     enum TrackList: Hashable {
         case liked
         case playlist(id: String, name: String)
+
+        var key: String {
+            switch self {
+            case .liked: return "me-gusta"
+            case .playlist(let id, _): return id
+            }
+        }
 
         var title: String {
             switch self {
@@ -120,6 +134,8 @@ enum SpotifyAPI {
         let owner: Owner
         let collaborative: Bool?
         let items: Count?
+        let images: [Picture]?
+        let snapshot_id: String?
     }
 
     private struct User: Decodable { let id: String }
@@ -130,7 +146,8 @@ enum SpotifyAPI {
         let me = try JSONDecoder().decode(User.self, from: data).id
         let all: [PlaylistItem] = try await pages("me/playlists", limit: 50)
         return all.filter { $0.owner.id == me || $0.collaborative == true }
-            .map { Playlist(id: $0.id, name: $0.name, total: $0.items?.total) }
+            .map { Playlist(id: $0.id, name: $0.name, total: $0.items?.total,
+                            coverURL: Picture.best($0.images), snapshot: $0.snapshot_id) }
     }
 
     /// Canciones de la lista, sin repetidas ni podcasts.

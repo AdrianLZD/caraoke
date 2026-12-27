@@ -37,8 +37,10 @@ Con un Apple ID gratuito la app caduca a los 7 días y hay que volver a firmarla
 
 Para automatizarlo: Atajos > Automatización > CarPlay > Se conecta > **Iniciar letras**. Para esto cambia la ubicación a **Siempre** en Ajustes > Letras. Si iOS no lo permite en segundo plano, inicia desde la app.
 
-### Descargar letras por adelantado
-Toca la flecha de arriba a la izquierda, elige **Canciones que te gustan** o una playlist y toca **Descargar letras**. La primera vez Spotify te pedirá permiso para leer tu biblioteca. Deja la app abierta; si se interrumpe, al repetir continúa donde quedó.
+### Biblioteca
+En la pestaña **Biblioteca** ves tus Me gusta y tus playlists con cuántas letras tienes de cada una. Toca una canción para leer su letra sin reproducirla. **Letras descargadas** reúne todas, funciona sin conexión y busca por título, artista o frase. Desliza hacia abajo para actualizar las listas.
+
+Para descargar por adelantado, abre una lista y toca **Descargar las que faltan**. La primera vez Spotify te pedirá permiso para leer tu biblioteca. Deja la app abierta; si se interrumpe, al repetir continúa donde quedó.
 
 Con Wi-Fi, cada canción que suena actualiza su letra. Con datos se usa la guardada y solo se descarga si falta.
 

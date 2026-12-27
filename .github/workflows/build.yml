@@ -14,8 +14,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Probar el lector y el almacén de letras
-        run: swiftc App/LRC.swift App/LyricsStore.swift Tests/main.swift -o /tmp/pruebas && /tmp/pruebas
+      - name: Probar el lector, el almacén y la búsqueda de letras
+        run: swiftc App/LRC.swift App/Track.swift App/LyricsStore.swift App/LyricsSearch.swift Tests/main.swift -o /tmp/pruebas && /tmp/pruebas
       - name: Generar el proyecto de Xcode
         run: |
           command -v xcodegen || brew install xcodegen

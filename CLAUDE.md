@@ -29,14 +29,16 @@ App personal de iOS (SwiftUI, iOS 26+) que muestra la letra sincronizada de lo q
 - `App/SilentAudio.swift`, `App/LocationKeepAlive.swift`: mantienen viva la app en segundo plano.
 - `App/LyricsService.swift`, `App/LRC.swift`: búsqueda y lectura de letras.
 - `App/LyricsStore.swift`, `App/Connection.swift`: letras guardadas y regla de Wi-Fi/datos.
-- `App/LibraryView.swift`, `App/LyricsDownloader.swift`: predescarga desde Me gusta y playlists propias.
+- `App/LyricsDownloader.swift`: predescarga y estado de cada canción (con letra, sin letra o pendiente).
+- `App/Library.swift`: playlists y canciones guardadas en el iPhone; usa `snapshot_id` para no repetir consultas.
+- `App/LibraryView.swift`, `App/SavedLyricsView.swift`, `App/LyricsReaderView.swift`, `App/CoverView.swift`: pestaña Biblioteca.
+- `App/LyricsSearch.swift`: búsqueda por título, artista o frase.
 - `Widget/LyricsLiveActivity.swift`: diseño de la tarjeta.
 
 ## Estado actual
 - La primera versión compiló, se instaló y la app funciona en el iPhone.
-- **Problema abierto:** la Live Activity avanzaba bien un momento y luego se congelaba.
-- Causa probable, sin confirmar: iOS no deja actualizar Live Activities a apps que siguen vivas solo por audio.
-- Corrección escrita, **sin compilar ni probar**: sesión de ubicación de baja precisión y máximo una actualización por segundo.
+- La Live Activity se congelaba en segundo plano. Se corrigió con una sesión de ubicación de baja precisión y máximo una actualización por segundo; el usuario confirmó que funciona (27-dic-2026).
+- El usuario confirmó también la predescarga de letras. La pestaña Biblioteca está sin probar en el iPhone.
 - También debe estar activo Ajustes > Letras > Actividades en vivo > Actualizaciones más frecuentes.
 
 ## Si se vuelve a congelar

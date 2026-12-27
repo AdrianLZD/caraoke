@@ -3,34 +3,32 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject private var auth = SpotifyAuth.shared
     @ObservedObject private var engine = SyncEngine.shared
-    @State private var showSettings = false
-    @State private var showLibrary = false
     @State private var error: String?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if auth.isLoggedIn { player } else { setup }
-            }
-            .navigationTitle("Letras")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if auth.isLoggedIn {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Descargar letras", systemImage: "arrow.down.circle") { showLibrary = true }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Ajustes", systemImage: "slider.horizontal.3") { showSettings = true }
-                    }
+        Group {
+            if auth.isLoggedIn {
+                TabView {
+                    Tab("Ahora suena", systemImage: "music.mic") { titled(player) }
+                    Tab("Biblioteca", systemImage: "books.vertical") { LibraryView() }
+                    Tab("Ajustes", systemImage: "slider.horizontal.3") { SettingsView() }
                 }
+            } else {
+                titled(setup)
             }
         }
-        .sheet(isPresented: $showSettings) { SettingsView() }
-        .sheet(isPresented: $showLibrary) { LibraryView() }
         .alert("Algo falló", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(error ?? "")
+        }
+    }
+
+    private func titled(_ content: some View) -> some View {
+        NavigationStack {
+            content
+                .navigationTitle("Letras")
+                .navigationBarTitleDisplayMode(.inline)
         }
     }
 
@@ -115,7 +113,6 @@ struct ContentView: View {
 
 struct SettingsView: View {
     @ObservedObject private var engine = SyncEngine.shared
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -141,15 +138,16 @@ struct SettingsView: View {
                     Button("Desconectar Spotify", role: .destructive) {
                         Task { @MainActor in
                             LyricsDownloader.shared.cancel()
+                            Library.shared.clear()
                             await engine.stop()
                             SpotifyAuth.shared.logout()
-                            dismiss()
                         }
                     }
+                } footer: {
+                    Text("Las letras descargadas se conservan.")
                 }
             }
             .navigationTitle("Ajustes")
-            .toolbar { Button("Listo") { dismiss() } }
         }
     }
 }

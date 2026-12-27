@@ -173,6 +173,7 @@ final class SyncEngine: ObservableObject {
     private func loadLyrics(_ track: Track) {
         lyricsTask?.cancel()
         retryLyricsAt = nil
+        LyricsStore.shared.identify(track)
         let stored = LyricsStore.shared.read(track.id)
         // Muestra al instante la copia guardada; con Wi-Fi se actualiza por detrás.
         if let stored, !stored.lines.isEmpty { show(stored.lines) }
@@ -185,6 +186,7 @@ final class SyncEngine: ObservableObject {
         lyricsTask = Task { [weak self] in
             do {
                 let found = try await LyricsService.fetch(track, lyricaURL: server)
+                LyricsDownloader.shared.mark(track.id, hasLyrics: !found.isEmpty)
                 guard let self, !Task.isCancelled, self.track?.id == track.id else { return }
                 self.show(found)
             } catch {
