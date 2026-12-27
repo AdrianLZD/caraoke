@@ -61,8 +61,10 @@ final class SpotifyEvents: NSObject, ObservableObject {
         nextAttempt = .distantPast
     }
 
-    /// Llamar solo mientras suena música: si no, iOS tiene suspendida la app de Spotify.
-    func connectIfNeeded() async {
+    /// Con internet, llamar solo mientras suena música: si no, iOS tiene suspendida la app de Spotify.
+    /// `offline`: no se puede saber si suena algo ni comparar con la cuenta, así que se acepta
+    /// lo que diga Spotify. Si no coincide, la consulta lo corrige al volver internet.
+    func connectIfNeeded(offline: Bool = false) async {
         guard isEnabled, SpotifyAuth.shared.canReceiveEvents, !isActive else { return }
         if remote != nil {
             // Al autorizar, el usuario puede tardar en la pantalla de Spotify.
@@ -72,6 +74,7 @@ final class SpotifyEvents: NSObject, ObservableObject {
         guard Date() >= nextAttempt, let token = await currentToken(),
               remote == nil, !Task.isCancelled else { return }
         let remote = makeRemote()
+        trustsFirstState = offline
         remote.connectionParameters.accessToken = token
         remote.connect()
     }
@@ -117,7 +120,9 @@ final class SpotifyEvents: NSObject, ObservableObject {
     /// Prefiere el permiso que dio la app de Spotify mientras siga vigente (dura una hora).
     private func currentToken() async -> String? {
         if let remoteToken, Date().timeIntervalSince(remoteToken.date) < 3000 { return remoteToken.value }
-        return try? await SpotifyAuth.shared.validToken()
+        if let token = try? await SpotifyAuth.shared.validToken() { return token }
+        // Sin internet no se puede renovar: prueba con el último, aunque quizá haya vencido.
+        return remoteToken?.value
     }
 
     private func makeRemote() -> SPTAppRemote {

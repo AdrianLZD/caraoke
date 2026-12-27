@@ -43,6 +43,8 @@ La app puede recibir avisos de la app de Spotify del iPhone, en vez de consultar
 2. En Ajustes de Letras toca **Dar permiso en Spotify**.
 3. Reproduce música en el iPhone y toca **Conectar con Spotify**. Se abre Spotify un momento y vuelve a Letras; debe decir **Conectado**. Hay que repetirlo cuando Spotify se reinicia.
 
+Ya conectada, la app sigue los cambios sin internet si las canciones están descargadas en Spotify y sus letras en Letras.
+
 Si la conexión se corta o suena en otro dispositivo, la app vuelve a consultar cada 5 segundos.
 
 ### Biblioteca

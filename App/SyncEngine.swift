@@ -169,7 +169,12 @@ final class SyncEngine: ObservableObject {
         } catch {
             guard isRunning, !Task.isCancelled else { return 1 }
             message = error.localizedDescription
-            if !SpotifyAuth.shared.isLoggedIn { await stop() }
+            if !SpotifyAuth.shared.isLoggedIn {
+                await stop()
+            } else if error is URLError {
+                // Sin internet, los avisos son la única forma de seguir los cambios.
+                await events.connectIfNeeded(offline: true)
+            }
             return 5
         }
     }
