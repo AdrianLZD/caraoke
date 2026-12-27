@@ -27,12 +27,24 @@ final class SpotifyAuth: NSObject, ObservableObject, ASWebAuthenticationPresenta
         didSet { UserDefaults.standard.set(clientID, forKey: "clientID") }
     }
 
+    /// Permisos concedidos. Las sesiones antiguas no incluyen los de la biblioteca.
+    @Published private var scopes: String {
+        didSet { UserDefaults.standard.set(scopes, forKey: "scopes") }
+    }
+    var canReadLibrary: Bool {
+        let granted = scopes.split(separator: " ")
+        return granted.contains("playlist-read-private") && granted.contains("user-library-read")
+    }
+    private static let requestedScopes = "user-read-currently-playing playlist-read-private user-library-read"
+
+    private var refreshTask: Task<Void, Error>?
     private var accessToken: String?
     private var expiresAt = Date.distantPast
     private var session: ASWebAuthenticationSession?
 
     private override init() {
         clientID = UserDefaults.standard.string(forKey: "clientID") ?? ""
+        scopes = UserDefaults.standard.string(forKey: "scopes") ?? ""
         isLoggedIn = Keychain.read() != nil
         super.init()
     }
@@ -48,7 +60,7 @@ final class SpotifyAuth: NSObject, ObservableObject, ASWebAuthenticationPresenta
             URLQueryItem(name: "client_id", value: clientID),
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "redirect_uri", value: Self.redirectURI),
-            URLQueryItem(name: "scope", value: "user-read-currently-playing"),
+            URLQueryItem(name: "scope", value: Self.requestedScopes),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "code_challenge", value: challenge)
@@ -63,13 +75,15 @@ final class SpotifyAuth: NSObject, ObservableObject, ASWebAuthenticationPresenta
         guard let code = value("code") else {
             throw AppError.message("Spotify no autorizó el acceso: \(value("error") ?? "sin detalle")")
         }
-        try await requestToken([
+        let granted = try await requestToken([
             "grant_type": "authorization_code",
             "code": code,
             "redirect_uri": Self.redirectURI,
             "client_id": clientID,
             "code_verifier": verifier
         ])
+        // OAuth permite omitir la lista cuando se concede exactamente lo pedido.
+        scopes = granted ?? Self.requestedScopes
         isLoggedIn = true
     }
 
@@ -77,6 +91,7 @@ final class SpotifyAuth: NSObject, ObservableObject, ASWebAuthenticationPresenta
         Keychain.delete()
         accessToken = nil
         expiresAt = .distantPast
+        scopes = ""
         isLoggedIn = false
     }
 
@@ -84,15 +99,20 @@ final class SpotifyAuth: NSObject, ObservableObject, ASWebAuthenticationPresenta
 
     func validToken() async throws -> String {
         if let accessToken, expiresAt > Date().addingTimeInterval(60) { return accessToken }
-        guard let refresh = Keychain.read() else {
-            isLoggedIn = false
-            throw AppError.message("Vuelve a conectar Spotify.")
+        // Una sola renovación a la vez: Spotify puede invalidar el refresh token al usarlo.
+        if let refreshTask {
+            try await refreshTask.value
+        } else {
+            guard let refresh = Keychain.read() else {
+                isLoggedIn = false
+                throw AppError.message("Vuelve a conectar Spotify.")
+            }
+            let fields = ["grant_type": "refresh_token", "refresh_token": refresh, "client_id": clientID]
+            let task = Task<Void, Error> { _ = try await self.requestToken(fields) }
+            refreshTask = task
+            defer { refreshTask = nil }
+            try await task.value
         }
-        try await requestToken([
-            "grant_type": "refresh_token",
-            "refresh_token": refresh,
-            "client_id": clientID
-        ])
         guard let accessToken else { throw AppError.message("Spotify no devolvió un token.") }
         return accessToken
     }
@@ -116,9 +136,11 @@ final class SpotifyAuth: NSObject, ObservableObject, ASWebAuthenticationPresenta
         let access_token: String
         let expires_in: Double
         let refresh_token: String?
+        let scope: String?
     }
 
-    private func requestToken(_ fields: [String: String]) async throws {
+    /// Devuelve los permisos concedidos, si Spotify los indica.
+    private func requestToken(_ fields: [String: String]) async throws -> String? {
         var request = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
         request.httpMethod = "POST"
         request.timeoutInterval = 15
@@ -142,6 +164,8 @@ final class SpotifyAuth: NSObject, ObservableObject, ASWebAuthenticationPresenta
         accessToken = token.access_token
         expiresAt = Date().addingTimeInterval(token.expires_in)
         if let refresh = token.refresh_token { Keychain.save(refresh) }
+        if let scope = token.scope, scope != scopes { scopes = scope }
+        return token.scope
     }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {

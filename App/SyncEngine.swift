@@ -173,20 +173,37 @@ final class SyncEngine: ObservableObject {
     private func loadLyrics(_ track: Track) {
         lyricsTask?.cancel()
         retryLyricsAt = nil
-        lyricsStatus = "Buscando letra…"
+        let stored = LyricsStore.shared.read(track.id)
+        // Muestra al instante la copia guardada; con Wi-Fi se actualiza por detrás.
+        if let stored, !stored.lines.isEmpty { show(stored.lines) }
+        guard LyricsStore.needsFetch(stored, onWiFi: Connection.isWiFi) else {
+            if lines.isEmpty { lyricsStatus = "Sin letra sincronizada" }
+            return
+        }
+        if lines.isEmpty { lyricsStatus = "Buscando letra…" }
         let server = lyricaURL.trimmingCharacters(in: .whitespacesAndNewlines)
         lyricsTask = Task { [weak self] in
             do {
-                let found = try await LyricsService.lines(for: track, lyricaURL: server)
+                let found = try await LyricsService.fetch(track, lyricaURL: server)
                 guard let self, !Task.isCancelled, self.track?.id == track.id else { return }
-                self.lines = found
-                self.lyricsStatus = found.isEmpty ? "Sin letra sincronizada" : ""
+                self.show(found)
             } catch {
-                guard let self, !Task.isCancelled, self.track?.id == track.id else { return }
+                // Si ya se ve la copia guardada, no hace falta avisar ni reintentar.
+                guard let self, !Task.isCancelled, self.track?.id == track.id, self.lines.isEmpty else { return }
                 self.lyricsStatus = "No se pudo cargar la letra"
-                self.retryLyricsAt = Date().addingTimeInterval(15)
+                var wait = 15.0
+                if case AppError.rateLimited(let seconds) = error { wait = max(wait, seconds) }
+                self.retryLyricsAt = Date().addingTimeInterval(wait)
             }
         }
+    }
+
+    private func show(_ new: [LyricLine]) {
+        lyricsStatus = new.isEmpty ? "Sin letra sincronizada" : ""
+        guard new != lines else { return }
+        // El índice anterior puede no existir en la letra nueva; tick() lo recalcula.
+        currentIndex = nil
+        lines = new
     }
 
     // MARK: Letra

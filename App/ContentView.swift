@@ -4,6 +4,7 @@ struct ContentView: View {
     @ObservedObject private var auth = SpotifyAuth.shared
     @ObservedObject private var engine = SyncEngine.shared
     @State private var showSettings = false
+    @State private var showLibrary = false
     @State private var error: String?
 
     var body: some View {
@@ -15,6 +16,9 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if auth.isLoggedIn {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Descargar letras", systemImage: "arrow.down.circle") { showLibrary = true }
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Ajustes", systemImage: "slider.horizontal.3") { showSettings = true }
                     }
@@ -22,6 +26,7 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showLibrary) { LibraryView() }
         .alert("Algo falló", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -135,6 +140,7 @@ struct SettingsView: View {
                 Section {
                     Button("Desconectar Spotify", role: .destructive) {
                         Task { @MainActor in
+                            LyricsDownloader.shared.cancel()
                             await engine.stop()
                             SpotifyAuth.shared.logout()
                             dismiss()

@@ -14,8 +14,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Probar el lector de letras
-        run: swiftc App/LRC.swift Tests/main.swift -o /tmp/pruebas && /tmp/pruebas
+      - name: Probar el lector y el almacén de letras
+        run: swiftc App/LRC.swift App/LyricsStore.swift Tests/main.swift -o /tmp/pruebas && /tmp/pruebas
       - name: Generar el proyecto de Xcode
         run: |
           command -v xcodegen || brew install xcodegen
@@ -40,9 +40,9 @@ jobs:
           test -d "$APP/PlugIns/LetrasWidget.appex"
           mkdir Payload
           cp -R "$APP" Payload/
-          zip -qry LetrasCar.ipa Payload
+          zip -qry Caraoke.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: LetrasCar
-          path: LetrasCar.ipa
+          name: Caraoke
+          path: Caraoke.ipa
           if-no-files-found: error

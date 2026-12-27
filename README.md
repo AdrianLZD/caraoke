@@ -15,13 +15,13 @@ Necesitas: iPhone con iOS 26 o posterior, Spotify Premium, una cuenta de GitHub 
 2. Sube el contenido de esta carpeta a la rama `main`, incluida `.github`.
    Si `.github` no se sube, usa Add file > Create new file, escribe `.github/workflows/build.yml` y pega el contenido.
 3. Abre **Actions > Compilar IPA** y espera a que termine.
-4. Descarga **LetrasCar** en Artifacts y descomprímelo: dentro está `LetrasCar.ipa`.
+4. Descarga **Caraoke** en Artifacts y descomprímelo: dentro está `Caraoke.ipa`.
 
 Si falla, copia el resumen de errores de esa misma página.
 
 ## 3. Instalar en el iPhone
 1. Instala Sideloadly desde https://sideloadly.io (en Windows pide las versiones web de iTunes e iCloud).
-2. Conecta el iPhone por USB, arrastra `LetrasCar.ipa` y firma con tu Apple ID.
+2. Conecta el iPhone por USB, arrastra `Caraoke.ipa` y firma con tu Apple ID.
    No actives la opción de quitar extensiones: la tarjeta de CarPlay es una extensión.
 3. En el iPhone: Ajustes > General > VPN y gestión de dispositivos > confía en tu Apple ID.
 4. Activa Ajustes > Privacidad y seguridad > Modo de desarrollador.
@@ -37,8 +37,14 @@ Con un Apple ID gratuito la app caduca a los 7 días y hay que volver a firmarla
 
 Para automatizarlo: Atajos > Automatización > CarPlay > Se conecta > **Iniciar letras**. Para esto cambia la ubicación a **Siempre** en Ajustes > Letras. Si iOS no lo permite en segundo plano, inicia desde la app.
 
+### Descargar letras por adelantado
+Toca la flecha de arriba a la izquierda, elige **Canciones que te gustan** o una playlist y toca **Descargar letras**. La primera vez Spotify te pedirá permiso para leer tu biblioteca. Deja la app abierta; si se interrumpe, al repetir continúa donde quedó.
+
+Con Wi-Fi, cada canción que suena actualiza su letra. Con datos se usa la guardada y solo se descarga si falta.
+
 ## Límites
 - Los cambios de canción, pausas y saltos pueden tardar unos 5 segundos en reflejarse.
+- Solo se descargan por adelantado tus Me gusta y tus propias playlists; Spotify no comparte las canciones de las ajenas.
 - No todas las canciones tienen letra sincronizada.
 - Una llamada o iOS pueden suspender la app; ábrela para reanudar.
 - Reproduce silencio y usa ubicación de baja precisión para seguir activa, así que gasta batería y no serviría para la App Store.

@@ -4,6 +4,8 @@ import SwiftUI
 struct LetrasCarApp: App {
     @Environment(\.scenePhase) private var phase
 
+    init() { Connection.start() }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
