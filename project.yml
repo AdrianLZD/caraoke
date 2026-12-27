@@ -27,7 +27,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, location]
+        NSLocationWhenInUseUsageDescription: Mantiene la letra avanzando con el iPhone bloqueado. Tu ubicación no se guarda ni se envía.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Permite iniciar las letras solas al conectar CarPlay. Tu ubicación no se guarda ni se envía.
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
   LetrasWidget:

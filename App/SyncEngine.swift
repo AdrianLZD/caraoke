@@ -20,6 +20,8 @@ final class SyncEngine: ObservableObject {
     }
 
     private let audio = SilentAudio()
+    private let location = LocationKeepAlive()
+    private var warning = ""
     private var activity: Activity<LyricsAttributes>?
     private var pollTask: Task<Void, Never>?
     private var tickTask: Task<Void, Never>?
@@ -43,7 +45,16 @@ final class SyncEngine: ObservableObject {
         guard !isRunning else { return }
         try audio.start()
         isRunning = true
+        warning = ""
         message = ""
+        location.onDenied = { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.warning = "Sin permiso de ubicación, la tarjeta se congela al bloquear el iPhone. Actívalo en Ajustes › Letras › Ubicación."
+                self.message = self.warning
+            }
+        }
+        location.start()
         lastActive = Date()
         lastState = nil
         for old in Activity<LyricsAttributes>.activities { await old.end(nil, dismissalPolicy: .immediate) }
@@ -76,6 +87,7 @@ final class SyncEngine: ObservableObject {
         activity = nil
         await ending?.end(nil, dismissalPolicy: .immediate)
         audio.stop()
+        location.stop()
     }
 
     /// iOS cierra la tarjeta tras varias horas; al abrir la app se vuelve a crear.
@@ -108,7 +120,7 @@ final class SyncEngine: ObservableObject {
             let sent = Date()
             let playback = try await SpotifyAPI.currentPlayback()
             guard isRunning else { return 1 }
-            message = ""
+            message = warning
 
             guard let playback else {
                 isPlaying = false
@@ -210,6 +222,9 @@ final class SyncEngine: ObservableObject {
         guard let activity else { return }
         // Refresca cada 30 s aunque no cambie; si la app muere, la tarjeta caduca sola.
         guard state != lastState || Date().timeIntervalSince(lastPush) > 30 else { return }
+        // Máximo una actualización por segundo: iOS descarta las ráfagas.
+        // Si se omite, el siguiente ciclo envía el estado más reciente.
+        guard Date().timeIntervalSince(lastPush) >= 1 else { return }
         lastState = state
         lastPush = Date()
         await activity.update(ActivityContent(state: state, staleDate: Date().addingTimeInterval(90)))

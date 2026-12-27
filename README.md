@@ -30,16 +30,17 @@ Con un Apple ID gratuito la app caduca a los 7 días y hay que volver a firmarla
 
 ## 4. Usar
 1. Abre Letras, pega el Client ID y conecta Spotify.
-2. Reproduce una canción y toca **Iniciar letras**.
+2. Reproduce una canción, toca **Iniciar letras** y permite la ubicación **Al usar la app**. Sin ella, iOS congela la tarjeta. No se guarda ni se envía.
+   Activa también Ajustes > Letras > Actividades en vivo > **Actualizaciones más frecuentes**.
 3. Prueba primero con el iPhone bloqueado y después en CarPlay, con el coche estacionado.
 4. Corrige el desfase en Ajustes > Adelanto.
 
-Para automatizarlo: Atajos > Automatización > CarPlay > Se conecta > **Iniciar letras**. Si iOS no lo permite en segundo plano, inicia desde la app.
+Para automatizarlo: Atajos > Automatización > CarPlay > Se conecta > **Iniciar letras**. Para esto cambia la ubicación a **Siempre** en Ajustes > Letras. Si iOS no lo permite en segundo plano, inicia desde la app.
 
 ## Límites
 - Los cambios de canción, pausas y saltos pueden tardar unos 5 segundos en reflejarse.
 - No todas las canciones tienen letra sincronizada.
 - Una llamada o iOS pueden suspender la app; ábrela para reanudar.
-- Reproduce silencio para seguir activa, así que gasta batería y no serviría para la App Store.
+- Reproduce silencio y usa ubicación de baja precisión para seguir activa, así que gasta batería y no serviría para la App Store.
 - La política de Spotify prohíbe integrar su contenido con letras de otros servicios; podrían revocar el acceso.
 - Al conducir, que la lea el copiloto.
