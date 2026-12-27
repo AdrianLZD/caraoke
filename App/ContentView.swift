@@ -27,7 +27,7 @@ struct ContentView: View {
     private func titled(_ content: some View) -> some View {
         NavigationStack {
             content
-                .navigationTitle("Letras")
+                .navigationTitle("Caraoke")
                 .navigationBarTitleDisplayMode(.inline)
         }
     }

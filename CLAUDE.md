@@ -19,7 +19,7 @@ App personal de iOS (SwiftUI, iOS 26+) que muestra la letra sincronizada de lo q
 - Letras: LRCLIB directo; servidor Lyrica opcional como respaldo.
 - Spotify: Web API con PKCE, sin Client Secret. Requiere Premium. Redirect `letrascar://callback`. El Client ID se escribe en la app; no lo pongas en el repo.
 - La política de Spotify prohíbe integrar su contenido con letras de otros servicios. El usuario conoce el riesgo.
-- El compilado se llama Caraoke, pero el target y el bundle ID siguen siendo LetrasCar: cambiarlos instalaría otra app y perdería la sesión y las letras.
+- El compilado y el nombre visible son Caraoke, pero el target y el bundle ID siguen siendo LetrasCar: cambiarlos instalaría otra app y perdería la sesión y las letras.
 - Cambios al instante: SDK de Spotify (App Remote) con el permiso `app-remote-control`. `connect()` solo funciona después de saltar a Spotify con `authorizeAndPlayURI` (error -1000 / -2000 si no), y otra vez cada que Spotify se reinicia. Con avisos, la Web API se consulta cada 30 s; sin ellos, cada 5 s. Sin internet también se intenta reconectar y se acepta el primer estado que llegue.
 - Con Wi-Fi se muestra la letra guardada y se actualiza por detrás; con datos solo se descarga si falta. "Sin letra" se recuerda un día.
 - LRCLIB limita a unas 90 peticiones por minuto y exige respetar `Retry-After`; la predescarga va en serie, cada 0.8 s.
@@ -42,7 +42,7 @@ App personal de iOS (SwiftUI, iOS 26+) que muestra la letra sincronizada de lo q
 - La Live Activity se congelaba en segundo plano. Se corrigió con una sesión de ubicación de baja precisión y máximo una actualización por segundo; el usuario confirmó que funciona (27-dic-2026).
 - El usuario confirmó también la predescarga de letras. La pestaña Biblioteca está sin probar en el iPhone.
 - Los avisos de Spotify funcionan en el iPhone con pantalla bloqueada (14 avisos, 0 cortes) y en modo avión; el usuario lo confirmó (27-dic-2026). El SDK se queda.
-- También debe estar activo Ajustes > Letras > Actividades en vivo > Actualizaciones más frecuentes.
+- También debe estar activo Ajustes > Caraoke > Actividades en vivo > Actualizaciones más frecuentes.
 
 ## Si se vuelve a congelar
 Preguntar cuánto tardó, si decía "Letras en pausa" (la app murió; `staleDate` de 90 s) o se quedó en una línea (iOS descarta actualizaciones), y si al abrir la app la letra iba en el punto correcto.

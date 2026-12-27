@@ -1,4 +1,4 @@
-# LetrasCar
+# Caraoke
 
 Letra sincronizada de lo que suena en Spotify, en una tarjeta (Live Activity) visible en CarPlay y en la pantalla bloqueada. Proyecto personal.
 
@@ -29,21 +29,21 @@ Si falla, copia el resumen de errores de esa misma página.
 Con un Apple ID gratuito la app caduca a los 7 días y hay que volver a firmarla.
 
 ## 4. Usar
-1. Abre Letras, pega el Client ID y conecta Spotify.
+1. Abre Caraoke, pega el Client ID y conecta Spotify.
 2. Reproduce una canción, toca **Iniciar letras** y permite la ubicación **Al usar la app**. Sin ella, iOS congela la tarjeta. No se guarda ni se envía.
-   Activa también Ajustes > Letras > Actividades en vivo > **Actualizaciones más frecuentes**.
+   Activa también Ajustes > Caraoke > Actividades en vivo > **Actualizaciones más frecuentes**.
 3. Prueba primero con el iPhone bloqueado y después en CarPlay, con el coche estacionado.
 4. Corrige el desfase en Ajustes > Adelanto.
 
-Para automatizarlo: Atajos > Automatización > CarPlay > Se conecta > **Iniciar letras**. Para esto cambia la ubicación a **Siempre** en Ajustes > Letras. Si iOS no lo permite en segundo plano, inicia desde la app.
+Para automatizarlo: Atajos > Automatización > CarPlay > Se conecta > **Iniciar letras**. Para esto cambia la ubicación a **Siempre** en Ajustes > Caraoke. Si iOS no lo permite en segundo plano, inicia desde la app.
 
 ### Cambios al instante
 La app puede recibir avisos de la app de Spotify del iPhone, en vez de consultar cada 5 segundos:
-1. En https://developer.spotify.com/dashboard, edita tu app, marca **iOS SDK** y agrega el **Bundle ID** que aparece en Ajustes de Letras. Sideloadly puede cambiarlo al firmar, por eso conviene copiarlo de ahí.
-2. En Ajustes de Letras toca **Dar permiso en Spotify**.
-3. Reproduce música en el iPhone y toca **Conectar con Spotify**. Se abre Spotify un momento y vuelve a Letras; debe decir **Conectado**. Hay que repetirlo cuando Spotify se reinicia.
+1. En https://developer.spotify.com/dashboard, edita tu app, marca **iOS SDK** y agrega el **Bundle ID** que aparece en Ajustes de Caraoke. Sideloadly puede cambiarlo al firmar, por eso conviene copiarlo de ahí.
+2. En Ajustes de Caraoke toca **Dar permiso en Spotify**.
+3. Reproduce música en el iPhone y toca **Conectar con Spotify**. Se abre Spotify un momento y vuelve a Caraoke; debe decir **Conectado**. Hay que repetirlo cuando Spotify se reinicia.
 
-Ya conectada, la app sigue los cambios sin internet si las canciones están descargadas en Spotify y sus letras en Letras.
+Ya conectada, la app sigue los cambios sin internet si las canciones están descargadas en Spotify y sus letras en Caraoke.
 
 Si la conexión se corta o suena en otro dispositivo, la app vuelve a consultar cada 5 segundos.
 

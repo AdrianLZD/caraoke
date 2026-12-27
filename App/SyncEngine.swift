@@ -52,7 +52,7 @@ final class SyncEngine: ObservableObject {
         location.onDenied = { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                self.warning = "Sin permiso de ubicación, la tarjeta se congela al bloquear el iPhone. Actívalo en Ajustes › Letras › Ubicación."
+                self.warning = "Sin permiso de ubicación, la tarjeta se congela al bloquear el iPhone. Actívalo en Ajustes › Caraoke › Ubicación."
                 self.message = self.warning
             }
         }
@@ -117,7 +117,7 @@ final class SyncEngine: ObservableObject {
                 attributes: LyricsAttributes(),
                 content: ActivityContent(state: makeState(), staleDate: Date().addingTimeInterval(90)))
         } catch {
-            message = "No se pudo crear la tarjeta. Activa «Actividades en vivo» en Ajustes › Letras. (\(error.localizedDescription))"
+            message = "No se pudo crear la tarjeta. Activa «Actividades en vivo» en Ajustes › Caraoke. (\(error.localizedDescription))"
         }
     }
 
@@ -287,7 +287,7 @@ final class SyncEngine: ObservableObject {
 
     private func makeState() -> LyricsAttributes.ContentState {
         guard let track else {
-            return .init(title: "Letras", artist: "Spotify", current: "Reproduce algo en Spotify", next: "", isPlaying: false)
+            return .init(title: "Caraoke", artist: "Spotify", current: "Reproduce algo en Spotify", next: "", isPlaying: false)
         }
         var current = lyricsStatus
         var next = ""
