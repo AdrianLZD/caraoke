@@ -10,6 +10,7 @@ struct LetrasCarApp: App {
         WindowGroup {
             ContentView()
                 .preferredColorScheme(.dark)
+                .onOpenURL { SpotifyEvents.shared.handle($0) }
         }
         .onChange(of: phase) { _, new in
             if new == .active { SyncEngine.shared.restoreActivityIfNeeded() }

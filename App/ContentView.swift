@@ -161,6 +161,18 @@ struct SettingsView: View {
             if events.isEnabled {
                 if auth.canReceiveEvents {
                     LabeledContent("Estado", value: eventsStatus)
+                    if !events.isActive {
+                        Button("Conectar con Spotify") {
+                            Task { @MainActor in
+                                error = nil
+                                do {
+                                    // Primero las letras: el audio mantiene viva la app durante el salto.
+                                    if !engine.isRunning { try await engine.start() }
+                                    events.authorize()
+                                } catch { self.error = error.localizedDescription }
+                            }
+                        }
+                    }
                     LabeledContent("Avisos en segundo plano", value: "\(events.backgroundEvents)")
                     LabeledContent("Cortes", value: "\(events.drops)")
                     if !events.problem.isEmpty {
@@ -176,13 +188,13 @@ struct SettingsView: View {
                             do { try await auth.login() } catch { self.error = error.localizedDescription }
                         }
                     }
-                    if let error { Text(error).font(.footnote).foregroundStyle(.orange) }
                 }
+                if let error { Text(error).font(.footnote).foregroundStyle(.orange) }
             }
         } header: {
             Text("Cambios al instante")
         } footer: {
-            Text("La app de Spotify avisa al cambiar de canción, pausar o adelantar. Si se corta, se consulta cada 5 segundos.")
+            Text("La app de Spotify avisa al cambiar de canción, pausar o adelantar. Conectar abre Spotify un momento, y hay que repetirlo si Spotify se reinicia. Sin conexión, se consulta cada 5 segundos.")
         }
     }
 

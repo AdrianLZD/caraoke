@@ -4,6 +4,8 @@ import UIKit
 
 /// Recibe avisos de la app de Spotify de este iPhone: cambios de canción, pausas y saltos.
 /// Es una mejora opcional: si la conexión se corta, SyncEngine vuelve a consultar la Web API.
+/// Desde 2024 Spotify solo acepta conexiones después de abrir su app con `authorize()`,
+/// y hay que repetirlo cuando la app de Spotify se reinicia.
 /// Spotify recomienda desconectarse en segundo plano; aquí se mantiene porque la app sigue activa.
 @MainActor
 final class SpotifyEvents: NSObject, ObservableObject {
@@ -33,6 +35,13 @@ final class SpotifyEvents: NSObject, ObservableObject {
     var onDrop: (() -> Void)?
 
     private var remote: SPTAppRemote?
+    /// Spotify aceptó la conexión, aunque todavía no haya enviado nada.
+    private var isConnected = false
+    /// Se abrió Spotify y se espera que devuelva el permiso.
+    private var isAuthorizing = false
+    /// La conexión la pidió el usuario en este iPhone: no hace falta compararla con la cuenta.
+    private var trustsFirstState = false
+    private var remoteToken: (value: String, date: Date)?
     private var attemptStarted = Date.distantPast
     private var nextAttempt = Date.distantPast
     private var failures = 0
@@ -56,20 +65,69 @@ final class SpotifyEvents: NSObject, ObservableObject {
     func connectIfNeeded() async {
         guard isEnabled, SpotifyAuth.shared.canReceiveEvents, !isActive else { return }
         if remote != nil {
-            guard Date().timeIntervalSince(attemptStarted) > 15 else { return }
-            fail("Spotify no respondió")
+            // Al autorizar, el usuario puede tardar en la pantalla de Spotify.
+            guard Date().timeIntervalSince(attemptStarted) > (isAuthorizing ? 120 : 15) else { return }
+            fail(isConnected ? "Conectó, pero Spotify no envió ningún aviso" : "Spotify no respondió")
         }
-        guard Date() >= nextAttempt, let token = try? await SpotifyAuth.shared.validToken(),
+        guard Date() >= nextAttempt, let token = await currentToken(),
               remote == nil, !Task.isCancelled else { return }
+        let remote = makeRemote()
+        remote.connectionParameters.accessToken = token
+        remote.connect()
+    }
 
+    /// Abre la app de Spotify, que vuelve a esta con un permiso y queda lista para conectar.
+    func authorize() {
+        close(notify: true)
+        problem = ""
+        failures = 0
+        isAuthorizing = true
+        let remote = makeRemote()
+        // Vacío: sigue con lo que suena o reanuda lo último.
+        remote.authorizeAndPlayURI("") { [weak self] opened in
+            Task { @MainActor in
+                guard let self, !opened, remote === self.remote else { return }
+                self.fail("No se pudo abrir la app de Spotify")
+            }
+        }
+    }
+
+    /// Recibe la vuelta desde la app de Spotify.
+    func handle(_ url: URL) {
+        guard isAuthorizing, let remote, let answer = remote.authorizationParameters(from: url) else { return }
+        isAuthorizing = false
+        guard let token = answer[SPTAppRemoteAccessTokenKey] else {
+            fail("Spotify no dio permiso: " + (answer[SPTAppRemoteErrorDescriptionKey] ?? "sin detalle"))
+            return
+        }
+        remoteToken = (token, Date())
+        remote.connectionParameters.accessToken = token
+        trustsFirstState = true
+        attemptStarted = Date()
+        Task { @MainActor in
+            // Si se conecta antes de que la app termine de volver al frente, iOS lo rechaza.
+            for _ in 0..<50 where UIApplication.shared.applicationState != .active {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard remote === self.remote else { return }
+            remote.connect()
+        }
+    }
+
+    /// Prefiere el permiso que dio la app de Spotify mientras siga vigente (dura una hora).
+    private func currentToken() async -> String? {
+        if let remoteToken, Date().timeIntervalSince(remoteToken.date) < 3000 { return remoteToken.value }
+        return try? await SpotifyAuth.shared.validToken()
+    }
+
+    private func makeRemote() -> SPTAppRemote {
         let configuration = SPTConfiguration(clientID: SpotifyAuth.shared.clientID,
                                              redirectURL: URL(string: SpotifyAuth.redirectURI)!)
-        let remote = SPTAppRemote(configuration: configuration, logLevel: .error)
-        remote.connectionParameters.accessToken = token
-        remote.delegate = self
-        self.remote = remote
+        let new = SPTAppRemote(configuration: configuration, logLevel: .error)
+        new.delegate = self
+        remote = new
         attemptStarted = Date()
-        remote.connect()
+        return new
     }
 
     /// La consulta de respaldo encontró un cambio del que no llegó aviso.
@@ -81,6 +139,9 @@ final class SpotifyEvents: NSObject, ObservableObject {
     func close(notify: Bool) {
         let wasActive = isActive
         isActive = false
+        isConnected = false
+        isAuthorizing = false
+        trustsFirstState = false
         let old = remote
         remote = nil
         // Sin delegado: esta desconexión es intencional y no cuenta como corte.
@@ -99,9 +160,11 @@ final class SpotifyEvents: NSObject, ObservableObject {
     }
 
     private func receive(_ state: SPTAppRemotePlayerState) {
-        let playback = Self.playback(from: state)
+        // Mientras carga, Spotify puede enviar un estado sin canción.
+        guard let item = Self.value(state, "track") as? SPTAppRemoteTrack else { return }
+        let playback = Self.playback(from: state, item)
         if !isActive {
-            guard accepts?(playback) == true else {
+            guard trustsFirstState || accepts?(playback) == true else {
                 fail("Lo que suena no coincide con este iPhone; quizá es otro dispositivo")
                 return
             }
@@ -115,19 +178,26 @@ final class SpotifyEvents: NSObject, ObservableObject {
     }
 
     /// nil si suena un podcast o un anuncio, igual que en SpotifyAPI.
-    private static func playback(from state: SPTAppRemotePlayerState) -> Playback? {
-        let item = state.track
-        guard !item.isEpisode, !item.isPodcast, !item.isAdvertisement else { return nil }
+    private static func playback(from state: SPTAppRemotePlayerState, _ item: SPTAppRemoteTrack) -> Playback? {
+        guard !item.isEpisode, !item.isPodcast, !item.isAdvertisement,
+              let title = value(item, "name") as? String,
+              let artist = value(value(item, "artist"), "name") as? String else { return nil }
         let prefix = "spotify:track:"
-        let artist = item.artist.name
+        let uri = value(item, "URI") as? String ?? ""
         let track = Track(
-            id: item.uri.hasPrefix(prefix) ? String(item.uri.dropFirst(prefix.count)) : "\(artist)-\(item.name)",
-            title: item.name,
+            id: uri.hasPrefix(prefix) ? String(uri.dropFirst(prefix.count)) : "\(artist)-\(title)",
+            title: title,
             artist: artist,
-            album: item.album.name,
+            album: value(value(item, "album"), "name") as? String ?? "",
             duration: Double(item.duration) / 1000,
             coverURL: nil)
         return Playback(track: track, progress: Double(state.playbackPosition) / 1000, isPlaying: !state.isPaused)
+    }
+
+    /// El SDK declara estos campos como obligatorios, pero a veces llegan vacíos
+    /// y leerlos directamente cerraría la app.
+    private static func value(_ object: Any?, _ key: String) -> Any? {
+        (object as? NSObject)?.value(forKey: key)
     }
 
     private static func describe(_ error: Error?) -> String {
@@ -141,13 +211,15 @@ final class SpotifyEvents: NSObject, ObservableObject {
 extension SpotifyEvents: @preconcurrency SPTAppRemoteDelegate, @preconcurrency SPTAppRemotePlayerStateDelegate {
     func appRemoteDidEstablishConnection(_ appRemote: SPTAppRemote) {
         guard appRemote === remote else { return }
+        isConnected = true
+        attemptStarted = Date()
         appRemote.playerAPI?.delegate = self
         appRemote.playerAPI?.subscribe(toPlayerState: { [weak self] _, error in
             guard let error else { return }
             Task { @MainActor in
                 guard let self, appRemote === self.remote else { return }
                 let wasActive = self.isActive
-                self.fail("No se pudo escuchar a Spotify: " + Self.describe(error))
+                self.fail("Conectó, pero Spotify rechazó los avisos: " + Self.describe(error))
                 if wasActive { self.onDrop?() }
             }
         })
@@ -155,7 +227,7 @@ extension SpotifyEvents: @preconcurrency SPTAppRemoteDelegate, @preconcurrency S
 
     func appRemote(_ appRemote: SPTAppRemote, didFailConnectionAttemptWithError error: Error?) {
         guard appRemote === remote else { return }
-        fail("No se pudo conectar: " + Self.describe(error))
+        fail("Spotify no está escuchando. Toca «Conectar con Spotify». " + Self.describe(error))
     }
 
     func appRemote(_ appRemote: SPTAppRemote, didDisconnectWithError error: Error?) {

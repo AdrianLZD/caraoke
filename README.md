@@ -41,7 +41,7 @@ Para automatizarlo: Atajos > Automatización > CarPlay > Se conecta > **Iniciar 
 La app puede recibir avisos de la app de Spotify del iPhone, en vez de consultar cada 5 segundos:
 1. En https://developer.spotify.com/dashboard, edita tu app, marca **iOS SDK** y agrega el **Bundle ID** que aparece en Ajustes de Letras. Sideloadly puede cambiarlo al firmar, por eso conviene copiarlo de ahí.
 2. En Ajustes de Letras toca **Dar permiso en Spotify**.
-3. Reproduce música e inicia las letras. En Ajustes debe decir **Conectado**.
+3. Reproduce música en el iPhone y toca **Conectar con Spotify**. Se abre Spotify un momento y vuelve a Letras; debe decir **Conectado**. Hay que repetirlo cuando Spotify se reinicia.
 
 Si la conexión se corta o suena en otro dispositivo, la app vuelve a consultar cada 5 segundos.
 

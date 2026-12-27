@@ -36,6 +36,9 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [audio, location]
         LSApplicationQueriesSchemes: [spotify]
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes: [letrascar]
         NSLocationWhenInUseUsageDescription: Mantiene la letra avanzando con el iPhone bloqueado. Tu ubicación no se guarda ni se envía.
         NSLocationAlwaysAndWhenInUseUsageDescription: Permite iniciar las letras solas al conectar CarPlay. Tu ubicación no se guarda ni se envía.
         NSSupportsLiveActivities: true
