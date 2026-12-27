@@ -39,7 +39,8 @@ enum LyricsService {
     /// Lanza error si falló la red. `bulk` espacia las peticiones para no saturar LRCLIB.
     static func fetch(_ track: Track, lyricaURL: String, bulk: Bool = false) async throws -> [LyricLine] {
         let store = LyricsStore.shared
-        let saved = store.read(track.id)?.lines ?? []
+        let stored = store.read(track.id)
+        let saved = stored?.lines ?? []
 
         var networkError: Error?
         var found: [LyricLine] = []
@@ -56,7 +57,9 @@ enum LyricsService {
         if found.isEmpty, let networkError { throw networkError }
         // Si la letra desapareció del servidor, conserva la que ya había.
         let result = found.isEmpty ? saved : found
-        try? store.write(StoredLyrics(lines: result, checkedAt: Date(), track: track), for: track.id)
+        // Los avisos de Spotify no traen portada: no pierdas la que ya se conocía.
+        let details = track.coverURL == nil ? stored?.track ?? track : track
+        try? store.write(StoredLyrics(lines: result, checkedAt: Date(), track: details), for: track.id)
         return result
     }
 

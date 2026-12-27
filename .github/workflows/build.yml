@@ -38,6 +38,7 @@ jobs:
         run: |
           APP=build/Build/Products/Release-iphoneos/LetrasCar.app
           test -d "$APP/PlugIns/LetrasWidget.appex"
+          test -d "$APP/Frameworks/SpotifyiOS.framework"
           mkdir Payload
           cp -R "$APP" Payload/
           zip -qry Caraoke.ipa Payload

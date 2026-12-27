@@ -37,6 +37,14 @@ Con un Apple ID gratuito la app caduca a los 7 días y hay que volver a firmarla
 
 Para automatizarlo: Atajos > Automatización > CarPlay > Se conecta > **Iniciar letras**. Para esto cambia la ubicación a **Siempre** en Ajustes > Letras. Si iOS no lo permite en segundo plano, inicia desde la app.
 
+### Cambios al instante
+La app puede recibir avisos de la app de Spotify del iPhone, en vez de consultar cada 5 segundos:
+1. En https://developer.spotify.com/dashboard, edita tu app, marca **iOS SDK** y agrega el **Bundle ID** que aparece en Ajustes de Letras. Sideloadly puede cambiarlo al firmar, por eso conviene copiarlo de ahí.
+2. En Ajustes de Letras toca **Dar permiso en Spotify**.
+3. Reproduce música e inicia las letras. En Ajustes debe decir **Conectado**.
+
+Si la conexión se corta o suena en otro dispositivo, la app vuelve a consultar cada 5 segundos.
+
 ### Biblioteca
 En la pestaña **Biblioteca** ves tus Me gusta y tus playlists con cuántas letras tienes de cada una. Toca una canción para leer su letra sin reproducirla. **Letras descargadas** reúne todas, funciona sin conexión y busca por título, artista o frase. Desliza hacia abajo para actualizar las listas.
 
@@ -45,7 +53,7 @@ Para descargar por adelantado, abre una lista y toca **Descargar las que faltan*
 Con Wi-Fi, cada canción que suena actualiza su letra. Con datos se usa la guardada y solo se descarga si falta.
 
 ## Límites
-- Los cambios de canción, pausas y saltos pueden tardar unos 5 segundos en reflejarse.
+- Sin los avisos de Spotify, los cambios de canción, pausas y saltos pueden tardar unos 5 segundos en reflejarse.
 - Solo se descargan por adelantado tus Me gusta y tus propias playlists; Spotify no comparte las canciones de las ajenas.
 - No todas las canciones tienen letra sincronizada.
 - Una llamada o iOS pueden suspender la app; ábrela para reanudar.

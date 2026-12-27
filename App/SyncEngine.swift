@@ -21,6 +21,8 @@ final class SyncEngine: ObservableObject {
 
     private let audio = SilentAudio()
     private let location = LocationKeepAlive()
+    private let events = SpotifyEvents.shared
+    private var lastKeepAlive = Date.distantPast
     private var warning = ""
     private var activity: Activity<LyricsAttributes>?
     private var pollTask: Task<Void, Never>?
@@ -60,12 +62,11 @@ final class SyncEngine: ObservableObject {
         for old in Activity<LyricsAttributes>.activities { await old.end(nil, dismissalPolicy: .immediate) }
         requestActivity()
 
-        pollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard let wait = await self?.poll() else { return }
-                try? await Task.sleep(for: .seconds(wait))
-            }
-        }
+        events.reset()
+        events.accepts = { [weak self] in self?.agrees(with: $0) ?? false }
+        events.onUpdate = { [weak self] in self?.apply($0, measured: Date()) }
+        events.onDrop = { [weak self] in self?.startPolling() }
+        startPolling()
         tickTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let wait = await self?.tick() else { return }
@@ -74,7 +75,20 @@ final class SyncEngine: ObservableObject {
         }
     }
 
+    /// Consulta enseguida y luego al ritmo que indique `poll()`.
+    private func startPolling() {
+        guard isRunning else { return }
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let wait = await self?.poll() else { return }
+                try? await Task.sleep(for: .seconds(wait))
+            }
+        }
+    }
+
     func stop() async {
+        events.close(notify: false)
         pollTask?.cancel()
         tickTask?.cancel()
         lyricsTask?.cancel()
@@ -115,59 +129,98 @@ final class SyncEngine: ObservableObject {
 
     /// Consulta Spotify y devuelve cuántos segundos esperar hasta la siguiente vez.
     private func poll() async -> Double {
-        audio.keepAlive()
         do {
             let sent = Date()
             let playback = try await SpotifyAPI.currentPlayback()
-            guard isRunning else { return 1 }
+            guard isRunning, !Task.isCancelled else { return 1 }
             message = warning
 
-            guard let playback else {
-                isPlaying = false
-                track = nil
-                lines = []
-                return await idleWait()
+            if events.isActive {
+                if agrees(with: playback) {
+                    addCover(from: playback?.track)
+                    // Un salto dentro de la canción cuyo aviso se perdió.
+                    if let playback, isPlaying, events.lastEvent < sent.addingTimeInterval(-10),
+                       abs(position(at: sent) - playback.progress) > 3 {
+                        apply(playback, measured: sent)
+                    }
+                } else if events.lastEvent > sent.addingTimeInterval(-10) {
+                    // Tras un cambio, la Web API puede tardar en enterarse: manda el aviso.
+                    return 5
+                } else {
+                    events.missedChange()
+                }
+            }
+            if !events.isActive {
+                // Se asume que el dato corresponde a la mitad del viaje de red.
+                apply(playback, measured: sent.addingTimeInterval(Date().timeIntervalSince(sent) / 2))
+                if isPlaying { await events.connectIfNeeded() }
             }
 
-            // Se asume que el dato corresponde a la mitad del viaje de red.
-            let measured = sent.addingTimeInterval(Date().timeIntervalSince(sent) / 2)
-            let changedTrack = playback.track.id != track?.id
-            let drift = abs(position(at: measured) - playback.progress)
-            // Ignora variaciones mínimas de red para que la letra no salte.
-            if changedTrack || playback.isPlaying != isPlaying || drift > 0.35 {
-                anchorProgress = playback.progress
-                anchorDate = measured
-            }
-            isPlaying = playback.isPlaying
-            if changedTrack {
-                track = playback.track
-                lines = []
-                currentIndex = nil
-                loadLyrics(playback.track)
-            } else if let retry = retryLyricsAt, retry < Date() {
-                loadLyrics(playback.track)
-            }
-
-            guard isPlaying else { return await idleWait() }
+            guard isPlaying, let track else { return await idleWait() }
             lastActive = Date()
+            // Con avisos, la consulta solo comprueba que no se haya perdido ninguno.
+            if events.isActive { return 30 }
             // Consulta justo al terminar la canción para detectar pronto la siguiente.
-            let remaining = playback.track.duration - position()
+            let remaining = track.duration - position()
             return min(5, max(1, remaining + 0.5))
         } catch AppError.rateLimited(let seconds) {
             message = "Spotify pidió bajar el ritmo; reintentando en \(Int(seconds)) s."
             return max(seconds, 5)
         } catch {
-            guard isRunning else { return 1 }
+            guard isRunning, !Task.isCancelled else { return 1 }
             message = error.localizedDescription
             if !SpotifyAuth.shared.isLoggedIn { await stop() }
             return 5
         }
     }
 
+    /// Actualiza el reloj y la canción con un dato de la Web API o un aviso de Spotify.
+    private func apply(_ playback: Playback?, measured: Date) {
+        guard isRunning else { return }
+        guard let playback else {
+            isPlaying = false
+            track = nil
+            lines = []
+            currentIndex = nil
+            return
+        }
+        let changedTrack = track.map { !$0.isSameSong(as: playback.track) } ?? true
+        let drift = abs(position(at: measured) - playback.progress)
+        // Ignora variaciones mínimas para que la letra no salte.
+        if changedTrack || playback.isPlaying != isPlaying || drift > 0.35 {
+            anchorProgress = playback.progress
+            anchorDate = measured
+        }
+        isPlaying = playback.isPlaying
+        if isPlaying { lastActive = Date() }
+        if changedTrack {
+            track = playback.track
+            lines = []
+            currentIndex = nil
+            loadLyrics(playback.track)
+        } else {
+            addCover(from: playback.track)
+        }
+    }
+
+    /// Si nada suena, la canción da igual: Spotify la olvida tras una pausa larga.
+    private func agrees(with playback: Playback?) -> Bool {
+        guard (playback?.isPlaying ?? false) == isPlaying else { return false }
+        guard isPlaying, let track, let playback else { return true }
+        return track.isSameSong(as: playback.track)
+    }
+
+    /// Los avisos no traen portada; la Web API sí.
+    private func addCover(from other: Track?) {
+        guard let track, track.coverURL == nil, let other, other.id == track.id, other.coverURL != nil else { return }
+        self.track = other
+        LyricsStore.shared.identify(other)
+    }
+
     /// Tras 30 minutos sin música se apaga solo para cuidar la batería.
     private func idleWait() async -> Double {
         if Date().timeIntervalSince(lastActive) > 1800 { await stop() }
-        return 8
+        return events.isActive ? 30 : 8
     }
 
     private func loadLyrics(_ track: Track) {
@@ -211,6 +264,11 @@ final class SyncEngine: ObservableObject {
     // MARK: Letra
 
     private func tick() async -> Double {
+        if Date().timeIntervalSince(lastKeepAlive) >= 5 {
+            lastKeepAlive = Date()
+            audio.keepAlive()
+            if let track, let retry = retryLyricsAt, retry < Date() { loadLyrics(track) }
+        }
         let now = position() + offset
         let index = LRC.index(in: lines, at: now)
         if index != currentIndex { currentIndex = index }

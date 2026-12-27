@@ -35,7 +35,10 @@ final class SpotifyAuth: NSObject, ObservableObject, ASWebAuthenticationPresenta
         let granted = scopes.split(separator: " ")
         return granted.contains("playlist-read-private") && granted.contains("user-library-read")
     }
-    private static let requestedScopes = "user-read-currently-playing playlist-read-private user-library-read"
+    /// Permiso para recibir avisos de la app de Spotify.
+    var canReceiveEvents: Bool { scopes.split(separator: " ").contains("app-remote-control") }
+    private static let requestedScopes =
+        "user-read-currently-playing playlist-read-private user-library-read app-remote-control"
 
     private var refreshTask: Task<Void, Error>?
     private var accessToken: String?

@@ -47,7 +47,7 @@ final class LyricsDownloader: ObservableObject {
                 guard let stored = LyricsStore.shared.read(track.id),
                       !LyricsStore.needsFetch(stored, onWiFi: false) else { continue }
                 result[track.id] = stored.lines.isEmpty ? .missing : .saved
-                if stored.track == nil { LyricsStore.shared.identify(track) }
+                if stored.track?.coverURL == nil { LyricsStore.shared.identify(track) }
             }
             return result
         }.value

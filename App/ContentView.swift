@@ -113,6 +113,9 @@ struct ContentView: View {
 
 struct SettingsView: View {
     @ObservedObject private var engine = SyncEngine.shared
+    @ObservedObject private var auth = SpotifyAuth.shared
+    @ObservedObject private var events = SpotifyEvents.shared
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
@@ -124,6 +127,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Súbelo si la letra aparece tarde; bájalo si aparece antes que la voz.")
                 }
+                eventsSection
                 Section {
                     TextField("https://…", text: $engine.lyricaURL)
                         .keyboardType(.URL)
@@ -149,5 +153,41 @@ struct SettingsView: View {
             }
             .navigationTitle("Ajustes")
         }
+    }
+
+    private var eventsSection: some View {
+        Section {
+            Toggle("Usar avisos de Spotify", isOn: $events.isEnabled)
+            if events.isEnabled {
+                if auth.canReceiveEvents {
+                    LabeledContent("Estado", value: eventsStatus)
+                    LabeledContent("Avisos en segundo plano", value: "\(events.backgroundEvents)")
+                    LabeledContent("Cortes", value: "\(events.drops)")
+                    if !events.problem.isEmpty {
+                        Text(events.problem).font(.footnote).foregroundStyle(.orange).textSelection(.enabled)
+                    }
+                    LabeledContent("Bundle ID") {
+                        Text(Bundle.main.bundleIdentifier ?? "").font(.footnote).textSelection(.enabled)
+                    }
+                } else {
+                    Button("Dar permiso en Spotify") {
+                        Task { @MainActor in
+                            error = nil
+                            do { try await auth.login() } catch { self.error = error.localizedDescription }
+                        }
+                    }
+                    if let error { Text(error).font(.footnote).foregroundStyle(.orange) }
+                }
+            }
+        } header: {
+            Text("Cambios al instante")
+        } footer: {
+            Text("La app de Spotify avisa al cambiar de canción, pausar o adelantar. Si se corta, se consulta cada 5 segundos.")
+        }
+    }
+
+    private var eventsStatus: String {
+        if !engine.isRunning { return "Letras detenidas" }
+        return events.isActive ? "Conectado" : "Consultando"
     }
 }

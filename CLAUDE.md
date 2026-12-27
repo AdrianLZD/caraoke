@@ -20,12 +20,14 @@ App personal de iOS (SwiftUI, iOS 26+) que muestra la letra sincronizada de lo q
 - Spotify: Web API con PKCE, sin Client Secret. Requiere Premium. Redirect `letrascar://callback`. El Client ID se escribe en la app; no lo pongas en el repo.
 - La política de Spotify prohíbe integrar su contenido con letras de otros servicios. El usuario conoce el riesgo.
 - El compilado se llama Caraoke, pero el target y el bundle ID siguen siendo LetrasCar: cambiarlos instalaría otra app y perdería la sesión y las letras.
+- Cambios al instante: SDK de Spotify (App Remote) con el token PKCE y el permiso `app-remote-control`; no se usa `authorizeAndPlayURI`. Con avisos, la Web API se consulta cada 30 s; sin ellos, cada 5 s.
 - Con Wi-Fi se muestra la letra guardada y se actualiza por detrás; con datos solo se descarga si falta. "Sin letra" se recuerda un día.
 - LRCLIB limita a unas 90 peticiones por minuto y exige respetar `Retry-After`; la predescarga va en serie, cada 0.8 s.
 - Swift en modo de lenguaje 5. `*.xcodeproj` se genera; edita `project.yml`.
 
 ## Archivos
 - `App/SyncEngine.swift`: consulta a Spotify, reloj local y envío a la tarjeta.
+- `App/SpotifyEvents.swift`: avisos de la app de Spotify, con reintentos y datos de diagnóstico para Ajustes.
 - `App/SilentAudio.swift`, `App/LocationKeepAlive.swift`: mantienen viva la app en segundo plano.
 - `App/LyricsService.swift`, `App/LRC.swift`: búsqueda y lectura de letras.
 - `App/LyricsStore.swift`, `App/Connection.swift`: letras guardadas y regla de Wi-Fi/datos.
@@ -46,5 +48,6 @@ Preguntar cuánto tardó, si decía "Letras en pausa" (la app murió; `staleDate
 Siguiente opción: un widget con la línea de tiempo completa de la canción, que avanza aunque la app se suspenda.
 
 ## Pendiente
+- Comprobar si los avisos de Spotify aguantan con el iPhone bloqueado (Ajustes > Cambios al instante: "Avisos en segundo plano" y "Cortes"). Spotify recomienda desconectar en segundo plano y hay reportes de cortes.
 - Verificar el diseño pequeño en CarPlay real y ajustar el adelanto por Bluetooth.
 - Probar el atajo al conectar CarPlay; necesita ubicación en "Siempre".

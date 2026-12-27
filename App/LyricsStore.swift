@@ -32,7 +32,8 @@ struct LyricsStore {
 
     /// Añade título, artista y portada a una letra guardada sin ellos.
     func identify(_ track: Track) {
-        guard let stored = read(track.id), stored.track == nil else { return }
+        guard let stored = read(track.id),
+              stored.track == nil || (stored.track?.coverURL == nil && track.coverURL != nil) else { return }
         try? write(StoredLyrics(lines: stored.lines, checkedAt: stored.checkedAt, track: track), for: track.id)
     }
 
